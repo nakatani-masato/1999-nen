@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1999年 (FM-7/77)</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050510;color:#eef;font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;text-align:center}
+#wrap{max-width:660px;margin:0 auto;padding:8px}
+h1{font-size:20px;margin:4px 0}h1 small{font-size:12px;color:#bbc;font-weight:400}
+canvas{width:100%;height:auto;background:#000;border:2px solid #667;display:block;touch-action:manipulation}
+#pad{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 4px}
+button{font-size:16px;padding:14px 4px;border-radius:10px;border:2px solid #99a;background:#1a1a33;color:#fff;cursor:pointer;min-height:56px}
+button small{font-size:11px;color:#ccd}
+button:active{background:#333366}button:disabled{opacity:.28;cursor:default}
+#startBtn{border-color:#fc3}
+#reason{min-height:24px;height:24px;color:#ff8;font-size:13px;line-height:24px;overflow:hidden}
+#status{min-height:72px;height:72px;font-size:15px;line-height:1.45;padding:4px 2px;overflow:hidden;overflow-wrap:anywhere}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.row button{font-size:14px;padding:8px 12px;min-height:44px}
+#help{font-size:13px;color:#ccd;text-align:left;line-height:1.65;padding:8px}
+</style></head><body><div id="wrap">
+<h1>1999年 <small>FM-7/77 / マイコンBASICマガジン1990年12月号 / 渡辺圭一郎</small></h1>
+<canvas id="cv" width="640" height="560"></canvas>
+<div id="pad">
+<button id="leftBtn">◀<br><small>4 ひだり</small></button>
+<button id="rightBtn">▶<br><small>6 みぎ</small></button>
+<button id="stopBtn">止まる<br><small>他のキー</small></button>
+<button id="startBtn">スタート<br><small>スペース／決定</small></button>
+</div>
+<div id="reason"></div>
+<div id="status"></div>
+<div class="row">
+<button id="pauseBtn">一時停止</button>
+<button id="contBtn">続きから</button>
+<button id="bgmBtn">ジングル: ON</button><button id="seBtn">SE: ON</button>
+<button id="bugBtn">バグ修正: OFF</button><button id="speedBtn">速度: ゆっくり</button><button id="newBtn">最初から</button>
+</div>
+<div id="help">
+<b>遊びかた</b>：画面下の戦闘機と、その上のレーザー・シールドを4／6キー（またはボタン）で左右に動かします。一度押すと、他のキーや「止まる」を押すまで動き続けます（原作どおり）。<br>
+敵や隕石がシールドに当たるとシールドが減り（敵-10、隕石-30）、0未満になるとミス（バグ修正ONでは0でミス）。エネルギー「E」をシールドで受けると+10、戦闘機で受けるとレーザーで画面上の敵を一掃して得点になります。距離（DISTANCE）が400でエンディング。200を過ぎると速くなり、300を過ぎると隕石が出てきます。3回ミスでゲーム・オーバーです。<br>
+原作にBGMはなく、効果音とジングルだけが鳴ります。自動セーブ付き。
+</div></div>
+<script id="logic">
+// 1999年 (FM-7/77, Micom BASIC Magazine 1990-12, Watanabe Keiichiro) logic reproduction
+// Pure logic, no DOM. Original line numbers in comments.
+'use strict';
+const N1999 = (() => {
+  // DATA 1000-1380: A-F 36 ints each (24x8), O 150 ints (40x20).
+  // Big-endian bytes, planes B,R,G, MSB first. Colour = B + 2R + 4G.
+  const DATA = [56, 0, 31744, 254, 0, -512, 254, 0, 0, 0, 0, 14336, 56, 0, 6144, 68, 3, 17536, 1861, -16129, -1, -1, -1, 14847, 56, 0, 31744, 198, 0, -14848, 198, 248, -449, -1794, 16128, 14336, 0, 12, 112, 3267, 12290, -32448, 17091, 608, 32262, 12348, 3072, 0, 0, 140, 113, -29441, 12738, -189, -7425, 2032, 32271, 30780, 7742, 124, 8191, -1857, -3, -28733, -1585, -32269, -6205, -6157, -49, 30975, 7742, 124, 0, 0, 0, 14336, 7420, 63, -61, -193, -15364, 451, -32768, 0, 8447, 1127, -26, -14337, -7421, -64, 60, 192, 15363, 24636, 1568, 15364, 255, 7, -32, 16383, -769, -6145, 8131, -2048, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2047, -4065, -4, 16383, -449, -2, 16383, -449, -2, 8191, -1017, -16, 2047, -4068, 28, 15487, -452, 30, 15479, -452, 30, 8191, -1017, -16, 0, 0, 0, 127, -32768, -1024, 252, 0, 14336, 0, 0, 0, -1985, 1804, -4, 16383, -3865, -16, 4095, -3827, -31, 7295, 32636, 28, -2048, 1804, 124, 15487, -16158, -64, 4095, -32500, 14785, 7168, 32636, 28, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1022, 15391, -2, 32739, -1793, -7170, -7169, -477, -8, 8188, -8161, -1024, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14336, 0, 56, 0, 0, 0, 0, 0, 224, 15, -32765, -7168, 20416, 480, 15, -32768, 0, 0, 0, 0, 56, 0, 0, 14336, 0, 24576, 7168, 225, -32370, 1, -15999, -14592, 903, 227, -32761, 3072, 12736, 0, 0, 0, 0, 0, 0, 0, 30, 0, 120, 7680, 14336, 30750, 56, 120, 7680, 0, 30720, 56, 0, 0, -512, 0, 1535, 16384, 0, -512, 0, 56, 0, 7168, 0, 14398, 56, 124, 32512, 14336, -450, 24576, 7292, 225, -32370, 1, -15999, -14592, 903, 227, -32761, 3072, 12736, 7680, 30720, 30847, 252, 252, -7807, -255, -31040, -15361, -31997, -32657, -17426, 384, 31800, -511, -16136, 31806, 865, -1593, 16262, 16155, 432, 31772, 7680, -4040, 15899, 432, 31999, -1593, 16383, 32760, 31807, -449, -968, 32764, 32767, -17921, -450, 4095, -8068, 2, 32256, 0, 126, 0, 0, 31744, 0, 56, 0];
+  const MML = {
+    title1: 'B20A9G4', title2: 'V15C5E20F3C10E10C',       // 110
+    circle: 'V15C-3O0',                                    // 130
+    tick: 'C5O04',                                         // 340
+    death: 'C0N5',                                         // 560
+    over: 'E8D5E5C1',                                      // 570
+    laser: 'B2O07',                                        // 690
+    ending: 'B8G8E8C3D20CD20C3',                           // 930
+  };
+  function spritePixels(idx) { // 0-5: A-F 24x8, 6: boss O 40x20
+    const boss = idx === 6;
+    const vals = boss ? DATA.slice(216, 366) : DATA.slice(idx * 36, idx * 36 + 36);
+    const w = boss ? 40 : 24, h = boss ? 20 : 8, rb = w / 8;
+    const bytes = [];
+    for (const v of vals) { const u = v & 0xffff; bytes.push(u >> 8, u & 255); }
+    const px = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let c = 0;
+      for (let p = 0; p < 3; p++)
+        c |= ((bytes[p * rb * h + y * rb + (x >> 3)] >> (7 - (x & 7))) & 1) << p;
+      px.push(c);
+    }
+    return { w, h, px };
+  }
+  // MML -> [{midi|null, beats, tempo, vol}] beats in quarter notes.
+  function parseMML(str) {
+    const notes = []; let tempo = 120, vol = 15, oct = 4, len = 4, i = 0;
+    const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    while (i < str.length) {
+      const c = str[i++];
+      if (c === 'T' || c === 'V' || c === 'O' || c === 'L') {
+        let n = ''; while (i < str.length && /[0-9]/.test(str[i])) n += str[i++];
+        if (n === '') continue;
+        const v = parseInt(n, 10);
+        if (c === 'T') tempo = v; else if (c === 'V') vol = v;
+        else if (c === 'O') oct = v; else len = v;
+      } else if (c === 'N') { // note number (560)
+        let n = ''; while (i < str.length && /[0-9]/.test(str[i])) n += str[i++];
+        notes.push({ midi: 24 + parseInt(n || '0', 10), beats: 4 / len, tempo, vol });
+      } else if (c in base || c === 'R') {
+        let semi = (c === 'R') ? null : base[c];
+        if (str[i] === '#' || str[i] === '+') { semi++; i++; }
+        else if (str[i] === '-') { semi--; i++; }
+        let n = ''; while (i < str.length && /[0-9]/.test(str[i])) n += str[i++];
+        const d = n ? parseInt(n, 10) : len;
+        let beats = d > 0 ? 4 / d : 0.1; // C0 guard (560)
+        if (str[i] === '.') { beats *= 1.5; i++; }
+        notes.push({ midi: semi === null ? null : (oct + 1) * 12 + semi, beats, tempo, vol });
+      }
+    }
+    return notes;
+  }
+  function rankFor(sr, bugfix) { // 940-980
+    if (sr === 0) return { text: 'オマエヲ シレイカンニ シテヤル', color: 3 };
+    if (sr < 200) return { text: 'オマエワ ベンジョソウジダ', color: 5 };
+    if (sr < 280) return { text: 'オマエヲ オチャクミカカリニ シテヤル', color: 2 };
+    if (sr < 350) return { text: 'オマエヲ ケライ二 シテヤル', color: 4 };
+    if (sr > 350 || bugfix) return { text: 'アンタガ タイショウ', color: 6 };
+    return null; // SR=350: original falls through to DATA and ends
+  }
+  function createGame(opts) {
+    opts = opts || {};
+    let seed = (opts.seed != null ? opts.seed : (Date.now() % 2147483647)) >>> 0;
+    if (seed === 0) seed = 1;
+    const rnd = opts.rnd || (() => {
+      seed = (seed + 0x6D2B79F5) >>> 0;
+      let t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    });
+    const col = () => Math.floor(rnd() * 8) + 7; // INT(RND(1)*8)+7
+    const g = {
+      phase: 'title', // title|playing|dead|gameover|ending|error
+      X: 10, Y: 14, HY: 10, SR: 0, DS: 0, LP: 1, EX: 3, // 10
+      TA: 0, TB: 0, TC: 0, HD: 100, Z: 0, Mdir: 0,
+      G: [0,0,0,0,0,0], H: [0,0,0,0,0,0],
+      J: [0,0,0], K: [0,0,0], L: [0,0,0,0,0,0], Mm: [0,0,0,0,0,0],
+      bugfix: !!opts.bugfix, endings: 0, steps: 0, events: [],
+      shownTA: 0, shownTB: 0, shownTC: 0,
+      rank: null, laserFx: null,
+    };
+    function resetCounts() { g.TA = 0; g.TB = 0; g.TC = 0; g.HD = 100;
+      g.shownTA = 0; g.shownTB = 0; g.shownTC = 0; } // 630
+    function placeAll() { // 770-790 (falls through)
+      for (let i = 0; i < 6; i++) { g.Mm[i] = 0; g.L[i] = col(); }
+      for (let i = 0; i < 3; i++) { g.K[i] = 0; g.J[i] = col(); }
+      placeEnemies();
+    }
+    function placeEnemies() { // 790
+      for (let i = 0; i < 6; i++) { g.H[i] = 0; g.G[i] = col(); }
+    }
+    placeAll(); // 70 GOSUB 770
+    function die() { // 550-590
+      g.EX -= 1;
+      g.events.push({ type: 'explosion', x: g.X, y: g.Y });
+      if (g.EX > 0) {
+        g.events.push({ type: 'se', name: 'death' });
+        g.phase = 'dead';
+      } else {
+        g.events.push({ type: 'jingle', name: 'over' });
+        g.phase = 'gameover';
+      }
+    }
+    function shieldHit(delta) { // 640: BEEP only on the print path
+      g.HD += delta;
+      if (g.HD < 0 || (g.bugfix && g.HD <= 0)) { die(); return true; }
+      g.events.push({ type: 'beep' });
+      return false;
+    }
+    function laser() { // 670-740
+      const hits = [];
+      for (let i = 0; i <= g.TA; i++) {
+        g.SR += 1;
+        hits.push({ x: g.G[i], y: g.H[i] });
+        g.events.push({ type: 'se', name: 'laser' });
+      }
+      g.laserFx = hits;
+      g.events.push({ type: 'laser', hits });
+      placeEnemies(); g.TA = 0; g.shownTA = 0;
+    }
+    function ending() { // 880-980
+      g.endings += 1;
+      if (g.endings > 1 && !g.bugfix) { // DIM O again / DATA exhausted
+        g.phase = 'error';
+        g.events.push({ type: 'error' });
+        return;
+      }
+      g.phase = 'ending';
+      g.rank = rankFor(g.SR, g.bugfix);
+      g.events.push({ type: 'jingle', name: 'ending' });
+    }
+    // One main-loop frame (460-530 + 180-440). key: char code pressed this
+    // frame or 0. Z persists like the original (520-530).
+    function step(key) {
+      g.events = []; g.laserFx = null;
+      if (g.phase !== 'playing') return g.events;
+      g.steps++;
+      if (key > 32) g.Z = key; // 530
+      // 460: X=X-(Z=52)*(X>7)+(Z=54)*(X<15)  [BASIC true=-1]
+      g.X = g.X - (g.Z === 52 ? -1 : 0) * (g.X > 7 ? -1 : 0)
+                  + (g.Z === 54 ? -1 : 0) * (g.X < 15 ? -1 : 0);
+      g.HY = g.Y - 4;
+      if (g.DS > 399) { ending(); return g.events; } // 660
+      // --- enemies 190-270 ---
+      g.shownTA = g.TA + 1;
+      for (let i = 0; i <= g.TA; i++) {
+        g.H[i] += g.LP; // 200
+        if (g.DS >= 100) { // 210-220, Mdir shared by all enemies
+          if (g.G[i] === 7) g.Mdir = 0;
+          else if (g.G[i] === 15) g.Mdir = 1;
+          if (g.Mdir === 0) g.G[i] += 1;
+          else if (g.Mdir === 1) g.G[i] -= 1;
+        }
+        if (g.G[i] === g.X && g.H[i] === g.Y) { die(); return g.events; } // 230
+        if (g.G[i] === g.X && g.H[i] === g.HY) { // 240
+          g.H[i] = 16;
+          if (shieldHit(-10)) return g.events;
+        }
+        if (g.H[i] > 15) { g.H[i] = 0; g.G[i] = col(); } // 250
+      }
+      g.TA += 1; if (g.TA > 5) g.TA = 5; // 270
+      // --- energy 290-350 ---
+      g.shownTB = g.TB + 1;
+      for (let i = 0; i <= g.TB; i++) {
+        g.K[i] += g.LP; // 300
+        if (g.J[i] === g.X && g.K[i] === g.Y) { // 300 -> 670 laser
+          g.K[i] = 16;
+          laser();
+          return g.events; // DS/TB not incremented this frame
+        }
+        if (g.J[i] === g.X && g.K[i] === g.HY) { // 310
+          g.K[i] = 16;
+          if (shieldHit(10)) return g.events;
+        }
+        if (g.K[i] > 15) { g.K[i] = 0; g.J[i] = col(); } // 320
+      }
+      g.TB += 1; g.DS += 1; // 340
+      g.events.push({ type: 'se', name: 'tick' });
+      if (g.TB > 2) g.TB = 2;
+      if (g.DS > 300) { // 350 -> 380 meteors
+        g.shownTC = g.TC + 1;
+        for (let i = 0; i <= g.TC; i++) {
+          g.Mm[i] += 2; // 390
+          if (g.L[i] === g.X && g.Mm[i] === g.Y) { die(); return g.events; }
+          if (g.L[i] === g.X && g.Mm[i] === g.HY) { // 400
+            g.Mm[i] = 16;
+            if (shieldHit(-30)) return g.events;
+          }
+          if (g.Mm[i] > 15) { g.Mm[i] = 0; g.L[i] = col(); } // 410
+        }
+        g.TA = 2; g.TC += 1; if (g.TC > 5) g.TC = 5; // 430
+      } else if (g.DS > 200) g.LP = 2; // 350
+      return g.events;
+    }
+    function startFromTitle() { g.phase = 'playing'; }
+    function continueAfterDeath() { // 560 -> 630,770,140 (DS/SR/LP/X kept)
+      resetCounts(); placeAll(); g.phase = 'playing';
+    }
+    function restartAfterGameOver() { // 590
+      g.EX = 3; g.LP = 1; g.SR = 0; g.DS = 0;
+      resetCounts(); placeAll(); g.phase = 'playing';
+    }
+    function restartAfterEnding() { // 580 -> 590
+      restartAfterGameOver();
+    }
+    function serialize() {
+      return { phase: g.phase, X: g.X, SR: g.SR, DS: g.DS, LP: g.LP, EX: g.EX,
+        TA: g.TA, TB: g.TB, TC: g.TC, HD: g.HD, Z: g.Z, Mdir: g.Mdir,
+        G: g.G, H: g.H, J: g.J, K: g.K, L: g.L, Mm: g.Mm,
+        bugfix: g.bugfix, endings: g.endings, steps: g.steps,
+        shownTA: g.shownTA, shownTB: g.shownTB, shownTC: g.shownTC };
+    }
+    function restore(s) {
+      if (!s || typeof s !== 'object' || s.phase !== 'playing') return false;
+      const inRange = (v, lo, hi) =>
+        typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+      if (!inRange(s.X, 7, 15) || !inRange(s.SR, 0, 9999) ||
+          !inRange(s.DS, 0, 400) || !inRange(s.LP, 1, 2) ||
+          !inRange(s.EX, 1, 3) || !inRange(s.TA, 0, 5) ||
+          !inRange(s.TB, 0, 2) || !inRange(s.TC, 0, 5) ||
+          !inRange(s.HD, 0, 10000)) return false;
+      const arr = (v, n, lo, hi) => Array.isArray(v) && v.length === n &&
+        v.every(x => inRange(x, lo, hi)) ? v.slice() : null;
+      const G = arr(s.G, 6, 7, 15), H = arr(s.H, 6, 0, 16);
+      const J = arr(s.J, 3, 7, 15), K = arr(s.K, 3, 0, 16);
+      const L = arr(s.L, 6, 7, 15), Mm = arr(s.Mm, 6, 0, 16);
+      if (!G || !H || !J || !K || !L || !Mm) return false;
+      g.X = s.X; g.SR = s.SR; g.DS = s.DS; g.LP = s.LP; g.EX = s.EX;
+      g.TA = s.TA; g.TB = s.TB; g.TC = s.TC; g.HD = s.HD;
+      g.Z = inRange(s.Z, 0, 255) ? s.Z : 0;
+      g.Mdir = inRange(s.Mdir, 0, 1) ? s.Mdir : 0;
+      g.G = G; g.H = H; g.J = J; g.K = K; g.L = L; g.Mm = Mm;
+      g.bugfix = !!s.bugfix;
+      g.endings = inRange(s.endings, 0, 99) ? s.endings : 0;
+      g.steps = inRange(s.steps, 0, 1e9) ? s.steps : 0;
+      g.shownTA = inRange(s.shownTA, 0, 6) ? s.shownTA : 0;
+      g.shownTB = inRange(s.shownTB, 0, 3) ? s.shownTB : 0;
+      g.shownTC = inRange(s.shownTC, 0, 6) ? s.shownTC : 0;
+      g.phase = 'playing';
+      g.rank = null; g.laserFx = null;
+      return true;
+    }
+    return { g, step, startFromTitle, continueAfterDeath,
+      restartAfterGameOver, restartAfterEnding, serialize, restore };
+  }
+  return { DATA, MML, spritePixels, parseMML, rankFor, createGame };
+})();
+if (typeof module !== 'undefined') module.exports = N1999;
+</script>
+<script>
+'use strict';
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const COLORS = ['#000','#00f','#f00','#f0f','#0c0','#0cc','#cc0','#fff'];
+const BRIGHT = ['#000','#44f','#f44','#f4f','#4f4','#4ff','#ff4','#fff'];
+let game = N1999.createGame({});
+let seOn = true, jingleOn = true, paused = false, timer = null;
+const SPEEDS = [{ label: 'ゆっくり', ms: 260 }, { label: 'ふつう', ms: 170 }, { label: 'はやい', ms: 120 }];
+let speedIdx = 0;
+try { const v = parseInt(localStorage.getItem('n1999-speed'), 10); if (v >= 0 && v < SPEEDS.length) speedIdx = v; } catch (e) {}
+let titleAnim = 0, laserUntil = 0, laserHits = [], deadUntil = 0, bossY = -30;
+let pendingEndingJingle = false;
+let stars = [];
+function makeStars() { // 610: 501 points, colours 1-7
+  stars = [];
+  for (let i = 0; i < 501; i++)
+    stars.push({ x: Math.random() * 640, y: Math.random() * 560,
+      c: 1 + Math.floor(Math.random() * 7) });
+}
+makeStars();
+// --- audio (iOS unlock) ---
+let AC = null;
+function unlockAudio() {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state !== 'running') AC.resume();
+  } catch (e) { /* no audio */ }
+}
+document.addEventListener('pointerdown', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+function tone(midi, dur, vol, when) {
+  if (!AC || AC.state !== 'running' || midi === null) return;
+  const t = AC.currentTime + (when || 0);
+  const o = AC.createOscillator(), gn = AC.createGain();
+  o.type = 'square';
+  o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12);
+  gn.gain.setValueAtTime(Math.min(0.12, 0.008 * vol), t);
+  gn.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(gn); gn.connect(AC.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function playMML(name, isJingle) {
+  if (isJingle ? !jingleOn : !seOn) return;
+  unlockAudio();
+  if (!AC || AC.state !== 'running') return;
+  const strs = name === 'title' ? [N1999.MML.title1, N1999.MML.title2]
+    : [N1999.MML[name]];
+  for (const s of strs) {
+    let at = 0;
+    for (const n of N1999.parseMML(s)) {
+      const dur = Math.max(0.03, n.beats * 60 / n.tempo);
+      tone(n.midi, Math.min(dur, 1.2), n.vol, at);
+      at += dur;
+    }
+  }
+}
+function beep() { if (seOn) { unlockAudio(); tone(88, 0.08, 10, 0); } }
+// --- drawing ---
+const spriteCache = {};
+function drawSprite(idx, x, y, scale) {
+  const key = idx + ':' + scale;
+  if (!spriteCache[key]) {
+    const s = N1999.spritePixels(idx);
+    const c = document.createElement('canvas');
+    c.width = s.w * scale; c.height = s.h * scale;
+    const g2 = c.getContext('2d');
+    for (let yy = 0; yy < s.h; yy++) for (let xx = 0; xx < s.w; xx++) {
+      const col = s.px[yy * s.w + xx];
+      if (col === 0) continue;
+      g2.fillStyle = BRIGHT[col];
+      g2.fillRect(xx * scale, yy * scale, scale, scale);
+    }
+    spriteCache[key] = c;
+  }
+  ctx.drawImage(spriteCache[key], x, y);
+}
+// Field geometry: cols 7..15 -> x, rows 0..15 -> y (2x sprites)
+const FX = c => 55 + (c - 7) * 60;
+const FY = r => 88 + r * 30;
+function drawStars() {
+  for (const s of stars) { ctx.fillStyle = BRIGHT[s.c]; ctx.fillRect(s.x, s.y, 2, 2); }
+}
+function planet(x, y, r, fill) { // 620/80-90
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = COLORS[fill]; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+}
+function drawTitle() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 560);
+  drawStars();
+  planet(500, 150, 62, 5); planet(565, 70, 26, 4);
+  planet(95, 430, 52, 3); planet(300, 360, 105, 1);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  // 100-110: growing title, final yellow at (40,20) scale 9
+  const p = Math.min(9, titleAnim);
+  for (let i = 1; i <= p; i++) {
+    ctx.font = 'bold ' + (i * 13) + 'px sans-serif';
+    ctx.fillStyle = BRIGHT[i % 8];
+    ctx.fillText('1999年...', 50, 24);
+  }
+  if (titleAnim >= 9) {
+    ctx.font = 'bold 104px sans-serif'; ctx.fillStyle = BRIGHT[6];
+    ctx.fillText('1999年...', 38, 20);
+  }
+  ctx.font = '20px sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+  ctx.fillText('スペースキー／スタートで開始', 320, 512);
+  ctx.font = '15px sans-serif'; ctx.fillStyle = '#bbc';
+  ctx.fillText('4／6キーで左右移動　エネルギーを戦闘機で受けるとレーザー発射', 320, 538);
+  ctx.textAlign = 'left';
+}
+function drawGame() {
+  const g = game.g;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 560);
+  drawStars();
+  planet(58, 210, 86, 2); // 150/620 XA=126,YA=60,XC=2 (repositioned)
+  // HUD (150-160 labels, values LOCATE 68,*)
+  ctx.textBaseline = 'top'; ctx.font = 'bold 21px sans-serif';
+  ctx.fillStyle = BRIGHT[3]; ctx.fillText('SCORE', 24, 12);
+  ctx.fillStyle = '#fff'; ctx.fillText(String(g.SR), 128, 12);
+  ctx.fillStyle = BRIGHT[6]; ctx.fillText('SHIELD', 218, 12);
+  ctx.fillStyle = g.HD < 30 ? BRIGHT[2] : '#fff';
+  ctx.fillText(String(g.HD), 330, 12);
+  ctx.fillStyle = BRIGHT[2]; ctx.fillText('DISTANCE', 408, 12);
+  ctx.fillStyle = '#fff'; ctx.fillText(String(g.DS) + ' / 400', 540, 12);
+  ctx.font = '16px sans-serif'; ctx.fillStyle = '#bbc';
+  ctx.fillText('残機 ' + Math.max(0, g.EX) + (g.DS > 300 ? '　隕石接近中！' :
+    g.DS > 200 ? '　スピードアップ！' : ''), 24, 42);
+  // shield row guide
+  ctx.strokeStyle = 'rgba(255,255,0,.25)'; ctx.lineWidth = 1;
+  ctx.strokeRect(FX(7) - 6, FY(g.HY) - 4, 9 * 60 - 12, 24);
+  // entities: enemies B, energy D, meteors F
+  for (let i = 0; i < g.shownTA; i++) drawSprite(1, FX(g.G[i]), FY(g.H[i]), 2);
+  for (let i = 0; i < g.shownTB; i++) drawSprite(3, FX(g.J[i]), FY(g.K[i]), 2);
+  for (let i = 0; i < g.shownTC; i++) drawSprite(5, FX(g.L[i]), FY(g.Mm[i]), 2);
+  // laser fx (700-730)
+  if (Date.now() < laserUntil) {
+    ctx.strokeStyle = BRIGHT[6]; ctx.lineWidth = 3;
+    for (const h of laserHits) {
+      ctx.beginPath();
+      ctx.moveTo(FX(g.X) + 24, FY(g.HY) + 8);
+      ctx.lineTo(FX(h.x) + 24, FY(h.y) + 8);
+      ctx.stroke();
+      drawSprite(4, FX(h.x), FY(h.y), 2);
+    }
+  }
+  drawSprite(2, FX(g.X), FY(g.HY), 2); // shield C (470)
+  if (g.phase === 'dead' || g.phase === 'gameover')
+    drawSprite(4, FX(g.X), FY(g.Y), 2); // explosion E (550)
+  else
+    drawSprite(0, FX(g.X), FY(g.Y), 2); // ship A (480)
+  if (g.phase === 'gameover') {
+    ctx.font = 'bold 44px sans-serif'; ctx.fillStyle = BRIGHT[2];
+    ctx.textAlign = 'center'; ctx.fillText('GAME OVER', 320, 250);
+    ctx.font = '18px sans-serif'; ctx.fillStyle = '#fff';
+    ctx.fillText('スタート／Enterでもう一度', 320, 310); ctx.textAlign = 'left';
+  }
+  if (paused && g.phase === 'playing') {
+    ctx.font = 'bold 34px sans-serif'; ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center'; ctx.fillText('一時停止中', 320, 250); ctx.textAlign = 'left';
+  }
+}
+function drawEnding() {
+  const g = game.g;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 560);
+  drawStars();
+  planet(58, 210, 86, 2);
+  ctx.font = 'bold 21px sans-serif'; ctx.textBaseline = 'top';
+  ctx.fillStyle = BRIGHT[3]; ctx.fillText('SCORE ' + g.SR, 24, 12);
+  drawSprite(6, 260, bossY, 3); // boss O descends (910-920)
+  if (bossY >= 150) {
+    ctx.textAlign = 'center';
+    if (g.rank) {
+      ctx.font = 'bold 30px sans-serif'; ctx.fillStyle = BRIGHT[g.rank.color];
+      ctx.fillText(g.rank.text, 320, 300);
+    } else {
+      ctx.font = 'bold 24px sans-serif'; ctx.fillStyle = '#fff';
+      ctx.fillText('（スコア350ちょうど：原作ではここで終了します）', 320, 300);
+    }
+    ctx.font = '18px sans-serif'; ctx.fillStyle = '#fff';
+    ctx.fillText('スタート／Enterでもう一度', 320, 360);
+    ctx.textAlign = 'left';
+  }
+}
+function drawError() {
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 640, 560);
+  drawStars();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.font = 'bold 26px sans-serif'; ctx.fillStyle = BRIGHT[2];
+  ctx.fillText('原作ではここで止まります', 320, 200);
+  ctx.font = '17px sans-serif'; ctx.fillStyle = '#fff';
+  ctx.fillText('2回目のエンディングでDIM Oの再宣言と', 320, 250);
+  ctx.fillText('DATA切れになる原作バグです（890-900行）', 320, 278);
+  ctx.fillText('「バグ修正: ON」にするか、最初からどうぞ', 320, 320);
+  ctx.textAlign = 'left';
+}
+function draw() {
+  const p = game.g.phase;
+  if (p === 'title') drawTitle();
+  else if (p === 'ending') drawEnding();
+  else if (p === 'error') drawError();
+  else drawGame();
+  updateUI();
+}
+const $ = id => document.getElementById(id);
+function setReason(t) { $('reason').textContent = t || ''; }
+function updateUI() {
+  const g = game.g, p = g.phase;
+  $('leftBtn').disabled = $('rightBtn').disabled = $('stopBtn').disabled =
+    !(p === 'playing' && !paused);
+  $('startBtn').disabled = !(p === 'title' || p === 'gameover' ||
+    (p === 'ending' && bossY >= 150));
+  $('pauseBtn').disabled = p !== 'playing';
+  $('pauseBtn').textContent = paused ? '再開' : '一時停止';
+  $('contBtn').disabled = !hasSave();
+  $('bgmBtn').textContent = 'ジングル: ' + (jingleOn ? 'ON' : 'OFF');
+  $('seBtn').textContent = 'SE: ' + (seOn ? 'ON' : 'OFF');
+  $('bugBtn').textContent = 'バグ修正: ' + (g.bugfix ? 'ON' : 'OFF');
+  $('speedBtn').textContent = '速度: ' + SPEEDS[speedIdx].label;
+  const st = $('status');
+  if (p === 'title') st.textContent = '1999年、地球はイスパッカ星からきた伊虫人による侵略をうけた。戦闘機を盗みだし、敵に仲間にしてくれるように頼みにいくのだった。';
+  else if (p === 'playing') st.textContent =
+    'SCORE ' + g.SR + '　SHIELD ' + g.HD + '　DISTANCE ' + g.DS + ' / 400　残機 ' + g.EX +
+    (g.DS > 300 ? '　隕石が出ています。シールド命中で-30！' :
+     g.DS > 200 ? '　スピードがあがっています。' :
+     g.DS >= 100 ? '　敵が横に動きはじめました。' : '');
+  else if (p === 'dead') st.textContent = 'やられた！　残機 ' + g.EX + '（距離とスコアはそのまま続きます）';
+  else if (p === 'gameover') st.textContent = 'ゲーム・オーバー。SCORE ' + g.SR + '　DISTANCE ' + g.DS;
+  else if (p === 'ending') st.textContent = 'エンディング。SCORE ' + g.SR +
+    (g.rank ? '　「' + g.rank.text + '」' : '（350ちょうど）');
+  else if (p === 'error') st.textContent = '原作バグで停止中。バグ修正をONにするか最初からどうぞ。';
+}
+// --- save ---
+const SAVE_KEY = 'n1999-save-v1';
+function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
+function save() {
+  try {
+    if (game.g.phase === 'playing')
+      localStorage.setItem(SAVE_KEY, JSON.stringify(game.serialize()));
+    else
+      localStorage.removeItem(SAVE_KEY); // no rollback past death/ending
+  } catch (e) { /* ignore */ }
+}
+let pendingKey = 0;
+function frame() {
+  const g = game.g;
+  if (g.phase === 'title') { titleAnim = Math.min(9, titleAnim + 1); draw(); return; }
+  if (g.phase === 'ending') {
+    if (bossY < 150) {
+      bossY += 12;
+      setReason('ボスが降りてくる…');
+      if (bossY >= 150) {
+        setReason('');
+        if (pendingEndingJingle) { playMML('ending', true); pendingEndingJingle = false; }
+      }
+    }
+    draw(); return;
+  }
+  if (g.phase === 'dead') {
+    if (Date.now() >= deadUntil) { game.continueAfterDeath(); makeStars(); pendingKey = 0; beep(); }
+    draw(); return;
+  }
+  if (g.phase !== 'playing' || paused) { draw(); return; }
+  if (Date.now() < laserUntil) { draw(); return; }
+  const key = pendingKey; pendingKey = 0;
+  const events = game.step(key);
+  for (const e of events) {
+    if (e.type === 'se') playMML(e.name, false);
+    else if (e.type === 'jingle' && e.name === 'ending') pendingEndingJingle = true;
+    else if (e.type === 'jingle') playMML(e.name, true);
+    else if (e.type === 'beep') beep();
+    else if (e.type === 'laser') {
+      laserHits = e.hits; laserUntil = Date.now() + 650;
+      setReason('レーザー発射！ 敵' + e.hits.length + '体を一掃');
+    } else if (e.type === 'explosion') deadUntil = Date.now() + 1100;
+  }
+  if (g.phase === 'ending') bossY = -30;
+  save();
+  draw();
+}
+function startAction() {
+  unlockAudio();
+  pendingKey = 0; laserUntil = 0; deadUntil = 0;
+  const p = game.g.phase;
+  if (p === 'title') {
+    playMML('title', true);
+    game.startFromTitle(); makeStars(); setReason(''); beep();
+  } else if (p === 'gameover') {
+    game.restartAfterGameOver(); makeStars(); setReason(''); beep();
+  } else if (p === 'ending' && bossY >= 150) {
+    game.restartAfterEnding(); makeStars(); setReason(''); beep();
+  }
+  draw();
+}
+$('leftBtn').addEventListener('click', () => { pendingKey = 52; });
+$('rightBtn').addEventListener('click', () => { pendingKey = 54; });
+$('stopBtn').addEventListener('click', () => { pendingKey = 53; });
+$('startBtn').addEventListener('click', startAction);
+$('pauseBtn').addEventListener('click', () => { paused = !paused; draw(); });
+$('newBtn').addEventListener('click', () => {
+  const bf = game.g.bugfix;
+  game = N1999.createGame({ bugfix: bf });
+  paused = false; titleAnim = 0; bossY = -30; pendingKey = 0;
+  laserUntil = 0; deadUntil = 0; makeStars();
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  setReason('最初から'); draw();
+});
+$('contBtn').addEventListener('click', () => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    if (s && game.restore(s)) { paused = false; pendingKey = 0; laserUntil = 0; deadUntil = 0; makeStars(); setReason('続きから再開'); }
+    else setReason('セーブが読めませんでした');
+  } catch (e) { setReason('セーブが読めませんでした'); }
+  draw();
+});
+$('bgmBtn').addEventListener('click', () => { jingleOn = !jingleOn; draw(); });
+$('seBtn').addEventListener('click', () => { seOn = !seOn; draw(); });
+$('bugBtn').addEventListener('click', () => {
+  game.g.bugfix = !game.g.bugfix;
+  if (game.g.bugfix && game.g.phase === 'error') {
+    game.g.phase = 'ending';
+    game.g.rank = N1999.rankFor(game.g.SR, true);
+    bossY = -30; pendingEndingJingle = true;
+  }
+  setReason(game.g.bugfix ? 'バグ修正ON' : 'バグ修正OFF：原作どおり');
+  draw();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '4' || e.key === 'ArrowLeft') pendingKey = 52;
+  else if (e.key === '6' || e.key === 'ArrowRight') pendingKey = 54;
+  else if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (game.g.phase !== 'playing') startAction();
+    // during play, space/enter leave Z unchanged (520-530)
+  } else if (e.key.length === 1) pendingKey = e.key.charCodeAt(0);
+});
+cv.addEventListener('pointerdown', e => {
+  const r = cv.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 640;
+  if (game.g.phase === 'playing') pendingKey = x < 320 ? 52 : 54;
+});
+$('speedBtn').addEventListener('click', () => {
+  speedIdx = (speedIdx + 1) % SPEEDS.length;
+  try { localStorage.setItem('n1999-speed', String(speedIdx)); } catch (e) {}
+  clearInterval(timer);
+  timer = setInterval(frame, SPEEDS[speedIdx].ms);
+  setReason('速度: ' + SPEEDS[speedIdx].label);
+  draw();
+});
+timer = setInterval(frame, SPEEDS[speedIdx].ms);
+draw();
+</script>
+</body></html>
